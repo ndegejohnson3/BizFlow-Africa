@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "ignoreDeprecations": "6.0",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "outDir": "../.testbuild",
+    "rootDir": ".."
+  },
+  "include": ["./finance-engine.test.ts", "../lib/financeEngine.ts", "../lib/dateEngine.ts", "../lib/inventoryIntel.ts", "../lib/types.ts"]
+}
