@@ -263,12 +263,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   setBusiness(null);
 }, []);
   const completeOnboarding = useCallback(async (patch: Partial<Business>) => {
-    if (!business) return;
-    const businesses = await getTable<Business>('businesses');
-    const updated = businesses.map((b) => (b.id === business.id ? { ...b, ...patch, onboardingComplete: true } : b));
-    await setTable('businesses', updated);
-    setBusiness((prev) => (prev ? { ...prev, ...patch, onboardingComplete: true } : prev));
-  }, [business]);
+  if (!business) return;
+
+  const { data, error } = await supabase.rpc('update_my_business', {
+    p_name: patch.name ?? null,
+    p_type: patch.type ?? null,
+    p_country: patch.country ?? null,
+    p_currency: patch.currency ?? null,
+    p_location: patch.location ?? null,
+    p_opening_hours: patch.openingHours ?? null,
+    p_employees_count: patch.employeesCount ?? null,
+    p_inventory_size: patch.inventorySize ?? null,
+    p_wants_reminders: patch.wantsReminders ?? null,
+    p_wants_expense_tracking: patch.wantsExpenseTracking ?? null,
+    p_onboarding_complete: true,
+    p_is_demo: patch.isDemo ?? null,
+    p_notify_low_stock: patch.notifyLowStock ?? null,
+    p_notify_expiry: patch.notifyExpiry ?? null,
+    p_notify_payments: patch.notifyPayments ?? null,
+    p_notify_appointments: patch.notifyAppointments ?? null,
+    p_notify_followups: patch.notifyFollowups ?? null,
+    p_first_sale_done: patch.firstSaleDone ?? null,
+  });
+
+  if (error) {
+    console.error('Failed to complete onboarding:', error);
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('Onboarding update returned no data.');
+  }
+
+  const updatedBusiness: Business = {
+    ...business,
+    ...patch,
+    onboardingComplete: true,
+  };
+
+  setBusiness(updatedBusiness);
+}, [business]);
 
   const updateBusiness = useCallback(async (patch: Partial<Business>) => {
   if (!business) return;
