@@ -346,13 +346,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }, [business]);
 
   const updateUser = useCallback(async (patch: Partial<User>) => {
-    if (!user) return;
-    const users = await getTable<User>('users');
-    const updated = users.map((u) => (u.id === user.id ? { ...u, ...patch } : u));
-    await setTable('users', updated);
-    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
-  }, [user]);
+  if (!user) return;
 
+  const { data, error } = await supabase.rpc('update_my_profile', {
+    p_full_name: patch.fullName ?? null,
+    p_phone: patch.phone ?? null,
+    p_avatar_color: patch.avatarColor ?? null,
+    p_permissions: patch.permissions ?? null,
+  });
+
+  if (error) {
+    console.error('Failed to update profile:', error);
+    throw new Error(error.message);
+  }
+
+  if (!data) {
+    throw new Error('Profile update returned no data.');
+  }
+
+  const updatedUser: User = {
+    ...user,
+    ...patch,
+  };
+
+  setUser(updatedUser);
+}, [user]);
   const value: AuthContextValue = {
     ready,
     user,
