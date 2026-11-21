@@ -184,20 +184,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 }, []);
 
-  const addAuditLog = useCallback(async (action: string, entity: string, details?: string) => {
-    const logs = await getTable<AuditLog>('auditLogs');
-    const entry: AuditLog = {
-      id: genId('log_'),
-      businessId: business?.id || 'platform',
-      userId: user?.id || 'unknown',
-      userName: user?.fullName || 'Unknown',
-      action,
-      entity,
-      details,
-      createdAt: new Date().toISOString(),
-    };
-    await setTable('auditLogs', [...logs, entry]);
-  }, [business?.id, user?.id, user?.fullName]);
+  const addAuditLog = useCallback(async (
+  action: string,
+  entity: string,
+  details?: string
+) => {
+  const { error } = await supabase.rpc('create_my_audit_log', {
+    p_action: action,
+    p_entity: entity,
+    p_details: details ?? null,
+  });
+
+  if (error) {
+    console.error('Failed to create audit log:', error);
+    throw new Error(error.message);
+  }
+}, []);
 
   const login = useCallback(async (email: string, password: string) => {
   const { error } = await supabase.auth.signInWithPassword({
