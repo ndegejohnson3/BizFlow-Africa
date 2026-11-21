@@ -1,8 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { getTable, setTable, getItem, setItem, removeItem } from './storage';
+import { supabase } from '../utils/supabase';
 import { genId } from './id';
-import { hashPassword, avatarColorFor } from './authUtils';
-import { ensureSeedData, DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD } from './seed';
+import { getTable, setTable, getItem, setItem, removeItem } from './storage';
 import { User, Business, BusinessType, AuditLog } from './types';
 
 interface SignupInput {
@@ -32,7 +31,6 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const SESSION_KEY = 'session_user_id';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -40,23 +38,151 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<Business | null>(null);
 
   useEffect(() => {
-    (async () => {
-      await ensureSeedData();
-      const sessionUserId = await getItem<string>(SESSION_KEY);
-      if (sessionUserId) {
-        const users = await getTable<User>('users');
-        const found = users.find((u) => u.id === sessionUserId);
-        if (found) {
-          setUser(found);
-          if (found.businessId) {
-            const bizList = await getTable<Business>('businesses');
-            setBusiness(bizList.find((b) => b.id === found.businessId) || null);
+  let mounted = true;
+
+  (async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!mounted) return;
+
+    if (session?.user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', session.user.id)
+        .single();
+
+      if (profile) {
+        setUser({
+          id: profile.id,
+          fullName: profile.full_name,
+          email: profile.email,
+          phone: profile.phone || '',
+          passwordHash: '',
+          role: profile.role,
+          businessId: profile.business_id,
+          active: profile.active,
+          createdAt: profile.created_at,
+          permissions: profile.permissions || undefined,
+          avatarColor: profile.avatar_color || undefined,
+        });
+
+        if (profile.business_id) {
+          const { data: biz } = await supabase
+            .from('businesses')
+            .select('*')
+            .eq('id', profile.business_id)
+            .single();
+
+          if (biz) {
+            setBusiness({
+              id: biz.id,
+              name: biz.name,
+              type: biz.type,
+              country: biz.country,
+              currency: biz.currency,
+              location: biz.location || undefined,
+              openingHours: biz.opening_hours || undefined,
+              employeesCount: biz.employees_count || undefined,
+              inventorySize: biz.inventory_size || undefined,
+              wantsReminders: biz.wants_reminders ?? undefined,
+              wantsExpenseTracking: biz.wants_expense_tracking ?? undefined,
+              subscriptionTier: biz.subscription_tier,
+              onboardingComplete: biz.onboarding_complete,
+              isDemo: biz.is_demo ?? undefined,
+              createdAt: biz.created_at,
+              ownerId: biz.owner_id,
+              notifyLowStock: biz.notify_low_stock,
+              notifyExpiry: biz.notify_expiry,
+              notifyPayments: biz.notify_payments,
+              notifyAppointments: biz.notify_appointments,
+              notifyFollowups: biz.notify_followups,
+              firstSaleDone: biz.first_sale_done ?? undefined,
+            });
           }
         }
       }
-      setReady(true);
-    })();
-  }, []);
+    }
+
+    if (mounted) setReady(true);
+  })();
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    if (!mounted) return;
+
+    if (!session?.user) {
+      setUser(null);
+      setBusiness(null);
+      return;
+    }
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', session.user.id)
+      .single();
+
+    if (!mounted || !profile) return;
+
+    setUser({
+      id: profile.id,
+      fullName: profile.full_name,
+      email: profile.email,
+      phone: profile.phone || '',
+      passwordHash: '',
+      role: profile.role,
+      businessId: profile.business_id,
+      active: profile.active,
+      createdAt: profile.created_at,
+      permissions: profile.permissions || undefined,
+      avatarColor: profile.avatar_color || undefined,
+    });
+
+    if (profile.business_id) {
+      const { data: biz } = await supabase
+        .from('businesses')
+        .select('*')
+        .eq('id', profile.business_id)
+        .single();
+
+      if (biz && mounted) {
+        setBusiness({
+          id: biz.id,
+          name: biz.name,
+          type: biz.type,
+          country: biz.country,
+          currency: biz.currency,
+          location: biz.location || undefined,
+          openingHours: biz.opening_hours || undefined,
+          employeesCount: biz.employees_count || undefined,
+          inventorySize: biz.inventory_size || undefined,
+          wantsReminders: biz.wants_reminders ?? undefined,
+          wantsExpenseTracking: biz.wants_expense_tracking ?? undefined,
+          subscriptionTier: biz.subscription_tier,
+          onboardingComplete: biz.onboarding_complete,
+          isDemo: biz.is_demo ?? undefined,
+          createdAt: biz.created_at,
+          ownerId: biz.owner_id,
+          notifyLowStock: biz.notify_low_stock,
+          notifyExpiry: biz.notify_expiry,
+          notifyPayments: biz.notify_payments,
+          notifyAppointments: biz.notify_appointments,
+          notifyFollowups: biz.notify_followups,
+          firstSaleDone: biz.first_sale_done ?? undefined,
+        });
+      }
+    }
+  });
+
+  return () => {
+    mounted = false;
+    subscription.unsubscribe();
+  };
+}, []);
 
   const addAuditLog = useCallback(async (action: string, entity: string, details?: string) => {
     const logs = await getTable<AuditLog>('auditLogs');
@@ -74,86 +200,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [business?.id, user?.id, user?.fullName]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const users = await getTable<User>('users');
-    const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!found) return { ok: false, error: 'No account found with that email.' };
-    if (found.passwordHash !== hashPassword(password)) return { ok: false, error: 'Incorrect password.' };
-    if (!found.active) return { ok: false, error: 'This account has been deactivated.' };
-    setUser(found);
-    await setItem(SESSION_KEY, found.id);
-    if (found.businessId) {
-      const bizList = await getTable<Business>('businesses');
-      setBusiness(bizList.find((b) => b.id === found.businessId) || null);
-    } else {
-      setBusiness(null);
-    }
-    return { ok: true };
-  }, []);
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
 
+  if (error) {
+    if (error.message.toLowerCase().includes('email not confirmed')) {
+      return {
+        ok: false,
+        error: 'Please confirm your email address before signing in.',
+      };
+    }
+
+    return {
+      ok: false,
+      error: error.message,
+    };
+  }
+
+  return { ok: true };
+}, []);
   const loginDemo = useCallback(async () => {
-    await login(DEMO_OWNER_EMAIL, DEMO_OWNER_PASSWORD);
-  }, [login]);
+  return;
+}, []);
 
   const signup = useCallback(async (input: SignupInput) => {
-    const users = await getTable<User>('users');
-    if (users.some((u) => u.email.toLowerCase() === input.email.trim().toLowerCase())) {
-      return { ok: false, error: 'An account with this email already exists.' };
-    }
-    const businesses = await getTable<Business>('businesses');
-    const bizId = genId('biz_');
-    const userId = genId('usr_');
+  const { data, error } = await supabase.auth.signUp({
+    email: input.email.trim(),
+    password: input.password,
+    options: {
+      data: {
+        full_name: input.fullName,
+        phone: input.phone,
+        business_name: input.businessName,
+        business_type: input.businessType,
+        country: input.country,
+      },
+    },
+  });
 
-    const newBusiness: Business = {
-      id: bizId,
-      name: input.businessName,
-      type: input.businessType,
-      country: input.country,
-      currency: input.country === 'Kenya' ? 'KES' : 'KES',
-      subscriptionTier: 'FREE',
-      onboardingComplete: false,
-      createdAt: new Date().toISOString(),
-      ownerId: userId,
-      notifyLowStock: true,
-      notifyExpiry: true,
-      notifyPayments: true,
-      notifyAppointments: true,
-      notifyFollowups: true,
-      firstSaleDone: false,
+  if (error) {
+    return {
+      ok: false,
+      error: error.message,
     };
+  }
 
-    const newUser: User = {
-      id: userId,
-      fullName: input.fullName,
-      email: input.email.trim(),
-      phone: input.phone,
-      passwordHash: hashPassword(input.password),
-      role: 'owner',
-      businessId: bizId,
-      active: true,
-      createdAt: new Date().toISOString(),
-      avatarColor: avatarColorFor(input.fullName),
+  if (!data.user) {
+    return {
+      ok: false,
+      error: 'Account could not be created.',
     };
+  }
 
-    await setTable('businesses', [...businesses, newBusiness]);
-    await setTable('users', [...users, newUser]);
-
-    const subs = await getTable('subscriptions');
-    await setTable('subscriptions', [...subs, {
-      id: genId('sub_'), businessId: bizId, tier: 'FREE', status: 'trial', startedAt: new Date().toISOString(), createdAt: new Date().toISOString(),
-    }]);
-
-    setUser(newUser);
-    setBusiness(newBusiness);
-    await setItem(SESSION_KEY, newUser.id);
-    return { ok: true };
-  }, []);
+  return { ok: true };
+}, []);
 
   const logout = useCallback(async () => {
-    setUser(null);
-    setBusiness(null);
-    await removeItem(SESSION_KEY);
-  }, []);
-
+  await supabase.auth.signOut();
+  setUser(null);
+  setBusiness(null);
+}, []);
   const completeOnboarding = useCallback(async (patch: Partial<Business>) => {
     if (!business) return;
     const businesses = await getTable<Business>('businesses');
