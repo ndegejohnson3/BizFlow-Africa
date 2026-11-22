@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
 import { formatMoney, formatDate } from '../lib/format';
 import { Product } from '../lib/types';
 import { daysRemainingFor, classifyExpiry, RISK_LABELS, formatDaysRemainingLabel } from '../lib/inventoryIntel';
@@ -20,7 +20,7 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function ProductFormScreen({ navigation, route }: any) {
   const t = useTheme();
   const { business } = useAuth();
-  const products = useCollection<Product>('products');
+  const products = useSupabaseProducts();
   const editing = route.params?.productId ? products.items.find((p) => p.id === route.params.productId) : undefined;
   // When adding a new batch of an existing product, we prefill shared fields
   // (name/sku family, category, supplier, pricing) from the source product
@@ -54,6 +54,24 @@ export default function ProductFormScreen({ navigation, route }: any) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  React.useEffect(() => {
+  if (!editing) return;
+
+  setName(editing.name || '');
+  setSku(editing.sku || '');
+  setCategory(editing.category || '');
+  setSupplier(editing.supplier || '');
+  setCostPrice(String(editing.costPrice ?? ''));
+  setSellingPrice(String(editing.sellingPrice ?? ''));
+  setQuantity(String(editing.quantity ?? '0'));
+  setReorderLevel(String(editing.reorderLevel ?? '0'));
+  setBarcode(editing.barcode || '');
+  setBatchNumber(editing.batchNumber || '');
+  setExpiryDate(editing.expiryDate || '');
+  setIsService(editing.isService ?? false);
+  setPrescriptionRequired(editing.prescriptionRequired ?? false);
+  setActive(editing.active ?? true);
+}, [editing?.id]);
 
   // Live, database-accurate preview shown as the user fills the form, so the
   // stock value and expiry status are never a guess — they are calculated

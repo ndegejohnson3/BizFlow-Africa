@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
 import { formatMoney, formatDate } from '../lib/format';
 import { Product } from '../lib/types';
 import { groupProductBatches } from '../lib/batchUtils';
@@ -20,9 +20,17 @@ export default function ProductsListScreen({ navigation }: any) {
   const t = useTheme();
   const isWide = useIsWideScreen();
   const { business } = useAuth();
-  const products = useCollection<Product>('products');
-  const [search, setSearch] = useState('');
+  const products = useSupabaseProducts();
 
+  React.useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      products.reload();
+    });
+
+    return unsubscribe;
+  }, [navigation, products.reload]);
+
+  const [search, setSearch] = useState('');
   const totalValue = useMemo(() => products.items.reduce((a, p) => a + p.quantity * p.costPrice, 0), [products.items]);
   const lowStockCount = useMemo(() => products.items.filter((p) => p.active && !p.isService && p.quantity <= p.reorderLevel).length, [products.items]);
   // Central expiry engine (never an ad-hoc `<= today+30days` check): this is
