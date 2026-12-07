@@ -134,6 +134,15 @@ export interface Product extends BaseEntity {
   active: boolean;
   prescriptionRequired?: boolean;
   isService?: boolean;
+  brand?: string;
+  description?: string;
+  tags?: string;
+  unitType?: string;
+  packSize?: number;
+  wholesalePrice?: number;
+  genericName?: string;
+  strength?: string;
+  dosageForm?: string;
 }
 
 export type InventoryTxType = 'stock_in' | 'stock_out' | 'adjustment' | 'transfer' | 'damaged' | 'expired' | 'sale' | 'return';

@@ -83,6 +83,15 @@ export function useSupabaseProducts() {
         p_active: data.active ?? true,
         p_prescription_required: data.prescriptionRequired ?? false,
         p_is_service: data.isService ?? false,
+        p_brand: data.brand ?? null,
+        p_description: data.description ?? null,
+        p_tags: data.tags ?? null,
+        p_unit_type: data.unitType ?? null,
+        p_pack_size: data.packSize ?? null,
+        p_wholesale_price: data.wholesalePrice ?? null,
+        p_generic_name: data.genericName ?? null,
+        p_strength: data.strength ?? null,
+        p_dosage_form: data.dosageForm ?? null,
       });
 
       if (error) {
@@ -123,6 +132,15 @@ export function useSupabaseProducts() {
         p_active: patch.active ?? null,
         p_prescription_required: patch.prescriptionRequired ?? null,
         p_is_service: patch.isService ?? null,
+        p_brand: patch.brand ?? null,
+        p_description: patch.description ?? null,
+        p_tags: patch.tags ?? null,
+        p_unit_type: patch.unitType ?? null,
+        p_pack_size: patch.packSize ?? null,
+        p_wholesale_price: patch.wholesalePrice ?? null,
+        p_generic_name: patch.genericName ?? null,
+        p_strength: patch.strength ?? null,
+        p_dosage_form: patch.dosageForm ?? null,
       });
 
       if (error) {
@@ -162,13 +180,27 @@ export function useSupabaseProducts() {
     },
     [business?.id]
   );
+  const getAllRaw = useCallback(async (): Promise<Product[]> => {
+  if (!business) return [];
 
-  return {
-    items,
-    loading,
-    add,
-    update,
-    remove,
-    reload: load,
-  };
+  const { data, error } = await supabase
+    .from('products')
+    .select('*')
+    .eq('business_id', business.id);
+
+  if (error) throw error;
+
+  return (data || []).map(mapProduct);
+}, [business?.id]);
+
+ return {
+  items,
+  loading,
+  add,
+  update,
+  remove,
+  reload: load,
+  getAllRaw,
+};
 }
+

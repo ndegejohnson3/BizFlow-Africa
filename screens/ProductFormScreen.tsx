@@ -41,6 +41,15 @@ export default function ProductFormScreen({ navigation, route }: any) {
   const [sku, setSku] = useState(editing?.sku || (duplicateFrom ? duplicateFrom.sku : 'SKU-' + Math.floor(1000 + Math.random() * 8999)));
   const [category, setCategory] = useState(editing?.category || duplicateFrom?.category || '');
   const [supplier, setSupplier] = useState(editing?.supplier || duplicateFrom?.supplier || '');
+  const [brand, setBrand] = useState(editing?.brand || duplicateFrom?.brand || '');
+  const [description, setDescription] = useState(editing?.description || duplicateFrom?.description || '');
+  const [tags, setTags] = useState(editing?.tags || duplicateFrom?.tags || '');
+  const [unitType, setUnitType] = useState(editing?.unitType || duplicateFrom?.unitType || '');
+  const [packSize, setPackSize] = useState(editing ? String(editing.packSize ?? '') : duplicateFrom ? String(duplicateFrom.packSize ?? '') : '');
+  const [wholesalePrice, setWholesalePrice] = useState(editing ? String(editing.wholesalePrice ?? '') : duplicateFrom ? String(duplicateFrom.wholesalePrice ?? '') : '');
+  const [genericName, setGenericName] = useState(editing?.genericName || duplicateFrom?.genericName || '');
+  const [strength, setStrength] = useState(editing?.strength || duplicateFrom?.strength || '');
+  const [dosageForm, setDosageForm] = useState(editing?.dosageForm || duplicateFrom?.dosageForm || '');
   const [costPrice, setCostPrice] = useState(editing ? String(editing.costPrice) : duplicateFrom ? String(duplicateFrom.costPrice) : '');
   const [sellingPrice, setSellingPrice] = useState(editing ? String(editing.sellingPrice) : duplicateFrom ? String(duplicateFrom.sellingPrice) : '');
   const [quantity, setQuantity] = useState(editing ? String(editing.quantity) : '0');
@@ -61,6 +70,15 @@ export default function ProductFormScreen({ navigation, route }: any) {
   setSku(editing.sku || '');
   setCategory(editing.category || '');
   setSupplier(editing.supplier || '');
+  setBrand(editing.brand || '');
+  setDescription(editing.description || '');
+  setTags(editing.tags || '');
+  setUnitType(editing.unitType || '');
+  setPackSize(String(editing.packSize ?? ''));
+  setWholesalePrice(String(editing.wholesalePrice ?? ''));
+  setGenericName(editing.genericName || '');
+  setStrength(editing.strength || '');
+  setDosageForm(editing.dosageForm || '');
   setCostPrice(String(editing.costPrice ?? ''));
   setSellingPrice(String(editing.sellingPrice ?? ''));
   setQuantity(String(editing.quantity ?? '0'));
@@ -83,15 +101,39 @@ export default function ProductFormScreen({ navigation, route }: any) {
   const riskStatus = daysRemaining !== null ? classifyExpiry(daysRemaining) : null;
 
   const save = async () => {
-    if (!name.trim()) { setError('Product name is required.'); return; }
-    if (!sellingPrice || isNaN(Number(sellingPrice))) { setError('Enter a valid selling price.'); return; }
-    if (!isService && isPharmacy && expiryDate && batchNumber.trim() === '') {
-      setError('Enter a batch number so this batch can be tracked separately.');
-      return;
-    }
-    setSaving(true);
+  if (!name.trim()) {
+    setError('Product name is required.');
+    return;
+  }
+
+  if (!sellingPrice || isNaN(Number(sellingPrice))) {
+    setError('Enter a valid selling price.');
+    return;
+  }
+
+  if (!isService && isPharmacy && expiryDate && batchNumber.trim() === '') {
+    setError('Enter a batch number so this batch can be tracked separately.');
+    return;
+  }
+
+  setError('');
+  setSaving(true);
+
+  try {
     const payload: Omit<Product, 'id' | 'businessId' | 'createdAt'> = {
-      name, sku, category, supplier,
+      name,
+      sku,
+      category,
+      supplier,
+      brand,
+      description,
+      tags,
+      unitType,
+      packSize: packSize ? Number(packSize) : undefined,
+      wholesalePrice: wholesalePrice ? Number(wholesalePrice) : undefined,
+      genericName: isPharmacy ? genericName : undefined,
+      strength: isPharmacy ? strength : undefined,
+      dosageForm: isPharmacy ? dosageForm : undefined,
       costPrice: Number(costPrice) || 0,
       sellingPrice: Number(sellingPrice) || 0,
       quantity: isService ? 0 : Number(quantity) || 0,
@@ -103,19 +145,47 @@ export default function ProductFormScreen({ navigation, route }: any) {
       prescriptionRequired: isPharmacy ? prescriptionRequired : false,
       active,
     };
-    // editing or duplicating always writes a NEW row unless we are explicitly
-    // editing an existing one — this guarantees separate batches never merge.
-    if (editing) await products.update(editing.id, payload);
-    else await products.add(payload);
-    setSaving(false);
+
+    // Editing updates the existing row; adding creates a new row.
+    if (editing) {
+      await products.update(editing.id, payload);
+    } else {
+      await products.add(payload);
+    }
+
     navigation.goBack();
-  };
+  } catch (error) {
+    console.error('Failed to save product:', error);
+
+    setError(
+      error instanceof Error
+        ? error.message
+        : 'Failed to save product. Please try again.'
+    );
+  } finally {
+    setSaving(false);
+  }
+};
 
   const remove = async () => {
-    if (editing) await products.remove(editing.id);
+  if (!editing) return;
+
+  setError('');
+  
+  try {
+    await products.remove(editing.id);
     setConfirmDelete(false);
     navigation.goBack();
-  };
+  } catch (error) {
+    console.error('Failed to delete product:', error);
+
+    setError(
+      error instanceof Error
+        ? error.message
+        : 'Failed to delete product. Please try again.'
+    );
+  }
+};
 
   const addAnotherBatch = () => {
     if (!editing) return;
@@ -174,6 +244,18 @@ export default function ProductFormScreen({ navigation, route }: any) {
         <Input label="SKU" value={sku} onChangeText={setSku} icon="barcode-outline" />
         <Input label="Category" value={category} onChangeText={setCategory} placeholder="e.g. Painkillers" icon="albums-outline" />
         <Input label="Supplier" value={supplier} onChangeText={setSupplier} placeholder="e.g. Beta Healthcare" icon="business-outline" />
+          <Input label="Brand" value={brand} onChangeText={setBrand} placeholder="Brand or manufacturer" />
+          <Input label="Description" value={description} onChangeText={setDescription} placeholder="Short product description" multiline />
+          <Input label="Tags / Preferred Name" value={tags} onChangeText={setTags} placeholder="e.g. painkiller, fast-moving" />
+          <Input label="Unit Type" value={unitType} onChangeText={setUnitType} placeholder="e.g. piece, bottle, box, pack" />
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <Input label="Pack Size" value={packSize} onChangeText={setPackSize} keyboardType="numeric" placeholder="e.g. 10" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input label="Wholesale Price" value={wholesalePrice} onChangeText={setWholesalePrice} keyboardType="numeric" placeholder="0" />
+            </View>
+          </View>
 
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <View style={{ flex: 1 }}><Input label="Cost price" value={costPrice} onChangeText={setCostPrice} keyboardType="numeric" placeholder="0" /></View>
@@ -191,7 +273,10 @@ export default function ProductFormScreen({ navigation, route }: any) {
 
         {isPharmacy && !isService && (
           <>
-            <Input label="Batch number" value={batchNumber} onChangeText={setBatchNumber} placeholder="e.g. BATCH-102" icon="albums-outline" />
+            <Input label="Generic / API Name" value={genericName} onChangeText={setGenericName} placeholder="e.g. Paracetamol" />
+              <Input label="Strength" value={strength} onChangeText={setStrength} placeholder="e.g. 500 mg" />
+              <Input label="Dosage Form" value={dosageForm} onChangeText={setDosageForm} placeholder="e.g. Tablet, Syrup, Cream" />
+              <Input label="Batch number" value={batchNumber} onChangeText={setBatchNumber} placeholder="e.g. BATCH-102" icon="albums-outline" />
             <DateField label="Expiry date" value={expiryDate} onChange={setExpiryDate} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}>
               <Text style={{ fontSize: 14, fontWeight: '600', color: t.text }}>Requires prescription</Text>
@@ -258,3 +343,9 @@ export default function ProductFormScreen({ navigation, route }: any) {
     </SafeAreaView>
   );
 }
+
+
+
+
+
+
