@@ -4,7 +4,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseInventoryTransactions } from '../lib/useSupabaseInventoryTransactions';
+import { useSupabaseSales } from '../lib/useSupabaseSales';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
 import { genId } from '../lib/id';
 import { formatMoney, formatDate } from '../lib/format';
 import { Product, Customer, Sale, InventoryTransaction, SaleItem, PaymentMethod } from '../lib/types';
@@ -33,11 +36,11 @@ interface CartLine extends SaleItem {}
 
 export default function POSScreen({ navigation, route }: any) {
   const t = useTheme();
-  const { business, user, updateBusiness, addAuditLog } = useAuth();
-  const products = useCollection<Product>('products');
-  const customers = useCollection<Customer>('customers');
-  const sales = useCollection<Sale>('sales');
-  const invTx = useCollection<InventoryTransaction>('inventoryTransactions');
+  const { business, user } = useAuth();
+  const products = useSupabaseProducts();
+  const customers = useSupabaseCustomers();
+  const sales = useSupabaseSales();
+ const invTx = useSupabaseInventoryTransactions();
   // Single source of truth for the mobile/desktop breakpoint — same hook
   // used by the navigation chrome, so the product grid's column count and
   // the app's overall layout mode can never disagree.
@@ -279,74 +282,50 @@ export default function POSScreen({ navigation, route }: any) {
       // error — the transaction is left as if it never happened, rather
       // than partially applied.
       // -----------------------------------------------------------------
-      const appliedProductDeltas: Array<{ productId: string; restoreQty: number }> = [];
-      let saleId: string | null = null;
-      let customerAdjusted = false;
-      let originalCustomerBalance = customer?.outstandingBalance ?? 0;
+    try {
+  const sale = await sales.add({
+    customerId: customer?.id,
+    customerName: customer?.fullName,
+    staffId: user?.id,
+    staffName: user?.fullName,
+    items: finalLines,
+    subtotal: finalFinancials.grossSales,
+    discount: finalFinancials.discount,
+    taxAmount: finalFinancials.taxAmount,
+    total: finalFinancials.total,
+    cost: finalFinancials.cogs,
+    profit: finalFinancials.grossProfit,
+    grossMarginPct: finalFinancials.grossMarginPct,
+    paymentMethod,
+    paymentStatus: derivePaymentStatus(finalFinancials.total, finalPaid),
+    amountPaid: finalPaid,
+    balance: finalBalance,
+    receiptNo,
+    idempotencyKey: checkoutKey,
+    totalReturned: 0,
+  });
 
-      try {
-        const sale = await sales.add({
-          customerId: customer?.id,
-          customerName: customer?.fullName,
-          staffId: user?.id,
-          staffName: user?.fullName,
-          items: finalLines,
-          subtotal: finalFinancials.grossSales,
-          discount: finalFinancials.discount,
-          taxAmount: finalFinancials.taxAmount,
-          total: finalFinancials.total,
-          cost: finalFinancials.cogs,
-          profit: finalFinancials.grossProfit,
-          grossMarginPct: finalFinancials.grossMarginPct,
-          paymentMethod,
-          paymentStatus: derivePaymentStatus(finalFinancials.total, finalPaid),
-          amountPaid: finalPaid,
-          balance: finalBalance,
-          receiptNo,
-          idempotencyKey: checkoutKey,
-          totalReturned: 0,
-        });
-        saleId = sale.id;
+  setCart([]);
+  setDiscount('0');
+  setTaxAmount('0');
+  setAmountPaid('');
+  setCustomerId('');
+  setCheckoutOpen(false);
+  idempotencyKeyRef.current = null;
+  navigation.navigate('Receipt', { sale });
+} catch (err) {
+  const errorMessage =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null && 'message' in err
+        ? String((err as { message?: unknown }).message)
+        : 'Something went wrong while saving this transaction.';
 
-        for (const line of finalLines) {
-          const product = freshById.get(line.productId);
-          if (product && !product.isService) {
-            await products.update(product.id, { quantity: Math.max(0, product.quantity - line.qty) });
-            appliedProductDeltas.push({ productId: product.id, restoreQty: product.quantity }); // original quantity, for rollback
-          }
-          await invTx.add({ productId: line.productId, productName: line.name, type: 'sale', quantity: -line.qty, reason: `Sale ${receiptNo}${line.batchNumber ? ` (Batch ${line.batchNumber})` : ''}`, staffName: user?.fullName });
-        }
-
-        if (customer && finalBalance > 0) {
-          await customers.update(customer.id, { outstandingBalance: (customer.outstandingBalance || 0) + finalBalance });
-          customerAdjusted = true;
-        }
-
-        if (business && !business.firstSaleDone) await updateBusiness({ firstSaleDone: true });
-
-        await addAuditLog('Completed sale', 'Sale', `${receiptNo} \u00b7 ${formatMoney(finalFinancials.total, business?.currency)} \u00b7 ${paymentMethod.toUpperCase()}`);
-
-        setCart([]);
-        setDiscount('0');
-        setTaxAmount('0');
-        setAmountPaid('');
-        setCustomerId('');
-        setCheckoutOpen(false);
-        idempotencyKeyRef.current = null;
-        navigation.navigate('Receipt', { sale });
-      } catch (err) {
-        // ROLLBACK: undo every effect that was already applied before the
-        // failure, so the sale, inventory and customer balance are all
-        // left consistent with each other (either all changed, or none).
-        for (const applied of appliedProductDeltas) {
-          await products.update(applied.productId, { quantity: applied.restoreQty });
-        }
-        if (customerAdjusted && customer) {
-          await customers.update(customer.id, { outstandingBalance: originalCustomerBalance });
-        }
-        if (saleId) await sales.remove(saleId);
-        setBlockedNotice({ title: 'Sale could not be completed.', message: 'Something went wrong while saving this transaction. No inventory or balances were changed — please try again.' });
-      }
+  setBlockedNotice({
+    title: 'Sale could not be completed.',
+    message: `${errorMessage}\n\nNo inventory or balances were changed — please try again.`,
+    });
+}
     } finally {
       submittingRef.current = false;
       setProcessing(false);

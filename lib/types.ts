@@ -1,9 +1,61 @@
-export type BusinessType = 'pharmacy' | 'clinic' | 'retail' | 'salon' | 'restaurant' | 'other';
+export type BusinessType =
+  | 'pharmacy'
+  | 'clinic'
+  | 'retail'
+  | 'salon'
+  | 'restaurant'
+  | 'other';
 
-export type Role = 'owner' | 'manager' | 'staff' | 'accountant' | 'clinician' | 'platform_admin';
+export type Role =
+  | 'owner'
+  | 'manager'
+  | 'staff'
+  | 'accountant'
+  | 'clinician'
+  | 'platform_admin';
 
 export type SubscriptionTier = 'FREE' | 'STARTER' | 'BUSINESS' | 'PRO';
 
+export type ProductPackage =
+  | 'GENERAL_POS'
+  | 'PHARMACY_POS'
+  | 'CLINIC_HMS'
+  | 'SALON'
+  | 'RESTAURANT';
+
+export type ProductFeature =
+  | 'GENERAL_POS'
+  | 'PHARMACY'
+  | 'CLINIC_HMS'
+  | 'SALON'
+  | 'RESTAURANT';
+
+export const PRODUCT_PACKAGE_FEATURES: Record<ProductPackage, ProductFeature[]> = {
+  GENERAL_POS: [
+    'GENERAL_POS',
+  ],
+
+  PHARMACY_POS: [
+    'GENERAL_POS',
+    'PHARMACY',
+  ],
+
+  CLINIC_HMS: [
+    'GENERAL_POS',
+    'PHARMACY',
+    'CLINIC_HMS',
+  ],
+
+  SALON: [
+    'GENERAL_POS',
+    'SALON',
+  ],
+
+  RESTAURANT: [
+    'GENERAL_POS',
+    'RESTAURANT',
+  ],
+};
 export interface SubscriptionLimits {
   maxUsers: number;
   maxCustomers: number;
@@ -59,6 +111,7 @@ export interface Business {
   id: string;
   name: string;
   type: BusinessType;
+  productPackage: ProductPackage;
   country: string;
   currency: string;
   location?: string;
@@ -106,8 +159,15 @@ export interface Customer extends BaseEntity {
     bloodGroup?: string;
     allergies?: string;
     conditions?: string;
+    nationalId?: string;
+    insuranceProvider?: string;
+    insuranceMemberNumber?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
+    emergencyContactRelationship?: string;
   };
 }
+
 
 export interface Category extends BaseEntity {
   name: string;
@@ -293,7 +353,12 @@ export interface SaleReturn extends BaseEntity {
   restocked: boolean;
 }
 
-export type AppointmentStatus = 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type AppointmentStatus =
+  | 'scheduled'
+  | 'confirmed'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show';
 
 export interface Appointment extends BaseEntity {
   customerId?: string;
@@ -339,6 +404,90 @@ export interface SupportRequest extends BaseEntity {
   businessName: string;
 }
 
+
+export type PatientVisitStatus = 'open' | 'in_consultation' | 'completed' | 'cancelled';
+
+export interface PatientVisit extends BaseEntity {
+  patientId: string;
+  clinicianId?: string;
+  appointmentId?: string;
+  visitDate: string;
+  visitType?: string;
+  chiefComplaint?: string;
+  queueNumber?: number;
+  triagePriority?: 'routine' | 'urgent' | 'emergency';
+  triageNotes?: string;
+  triagedBy?: string;
+  triagedAt?: string;
+  status: PatientVisitStatus;
+}
+
+export interface VitalSigns extends BaseEntity {
+  visitId: string;
+  bloodPressureSystolic?: number;
+  bloodPressureDiastolic?: number;
+  pulseRate?: number;
+  temperature?: number;
+  respiratoryRate?: number;
+  oxygenSaturation?: number;
+  weight?: number;
+  height?: number;
+  notes?: string;
+  recordedBy?: string;
+  recordedAt: string;
+}
+
+export interface ClinicalNote extends BaseEntity {
+  visitId: string;
+  subjective?: string;
+  objective?: string;
+  assessment?: string;
+  diagnosis?: string;
+  treatmentPlan?: string;
+  clinicianNotes?: string;
+  recordedBy?: string;
+}
+
+export type PrescriptionStatus = 'active' | 'completed' | 'cancelled';
+
+export interface Prescription extends BaseEntity {
+  visitId: string;
+  patientId: string;
+  prescribedBy?: string;
+  medicationName: string;
+  genericName?: string;
+  strength?: string;
+  dosageForm?: string;
+  dose?: string;
+  frequency?: string;
+  duration?: string;
+  quantity?: number;
+  instructions?: string;
+  status: PrescriptionStatus;
+}
+
+export type LabRequestStatus =
+  | 'requested'
+  | 'collected'
+  | 'processing'
+  | 'completed'
+  | 'cancelled';
+
+export interface LabRequest extends BaseEntity {
+  visitId: string;
+  patientId: string;
+  requestedBy?: string;
+  testName: string;
+  clinicalNotes?: string;
+  status: LabRequestStatus;
+  result?: string;
+  resultNotes?: string;
+  resultEnteredBy?: string;
+  requestedAt: string;
+  completedAt?: string;
+}
+
+
 export const ROLE_LABELS: Record<Role, string> = {
   owner: 'Owner',
   manager: 'Manager',
@@ -349,8 +498,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_PERMISSIONS: Record<Role, string[]> = {
-  owner: ['all'],
-  manager: ['pos', 'customers', 'products', 'inventory', 'expenses', 'appointments', 'followups', 'reports', 'staff_view', 'returns'],
+  owner: ['all', 'billing_config'],
+  manager: ['pos', 'customers', 'products', 'inventory', 'expenses', 'appointments', 'followups', 'reports', 'staff_view', 'returns', 'billing_config'],
   staff: ['pos', 'customers', 'products_view', 'appointments', 'followups'],
   accountant: ['expenses', 'reports', 'customers_view', 'products_view', 'returns'],
   clinician: ['customers', 'appointments', 'followups', 'products_view'],
@@ -361,3 +510,18 @@ export function hasPermission(role: Role, perm: string): boolean {
   const perms = ROLE_PERMISSIONS[role] || [];
   return perms.includes('all') || perms.includes(perm);
 }
+export function hasProductFeature(
+  productPackage: ProductPackage,
+  feature: ProductFeature,
+): boolean {
+  return PRODUCT_PACKAGE_FEATURES[productPackage]?.includes(feature) ?? false;
+}
+
+
+
+
+
+
+
+
+

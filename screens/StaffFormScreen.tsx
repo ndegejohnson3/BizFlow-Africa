@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing } from '../lib/theme';
@@ -35,17 +35,70 @@ export default function StaffFormScreen({ navigation, route }: any) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+    useEffect(() => {
+    if (!editing) return;
 
-  const save = async () => {
+    setFullName(editing.fullName || '');
+    setEmail(editing.email || '');
+    setPhone(editing.phone || '');
+    setRole(
+      editing.role && editing.role !== 'owner'
+        ? editing.role
+        : 'staff',
+    );
+    setActive(editing.active);
+  }, [editing]);
+
+    const save = async () => {
     setError('');
-    if (!fullName.trim()) { setError('Full name is required.'); return; }
-    if (!isValidEmail(email)) { setError('Enter a valid email address.'); return; }
-    if (!isValidPhone(phone)) { setError('Enter a valid phone number.'); return; }
-    if (!editing && password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+
+    if (!fullName.trim()) {
+      setError('Full name is required.');
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+
+    if (!isValidPhone(phone)) {
+      setError('Enter a valid phone number.');
+      return;
+    }
+
+    if (!editing && password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+
     setSaving(true);
+
     try {
-      if (editing) await staff.update(editing.id, { fullName, email, phone, role, active });
-      else await staff.add({ fullName, email, phone, password, role });
+      if (editing) {
+        await staff.update(editing.id, {
+          fullName,
+          email,
+          phone,
+          role,
+        });
+
+        if (!editing.active && active) {
+          await staff.reactivate(editing.id);
+        } else if (editing.active && !active) {
+          await staff.remove(editing.id);
+        }
+      } else {
+        await staff.add({
+          fullName,
+          email,
+          phone,
+          password,
+          role,
+        });
+      }
+
+      await staff.reload();
       navigation.goBack();
     } catch (e: any) {
       setError(e.message || 'Could not save staff member.');

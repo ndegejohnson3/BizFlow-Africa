@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
+import { useSupabaseExpenses } from '../lib/useSupabaseExpenses';
+import { useSupabaseSales } from '../lib/useSupabaseSales';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseReturns } from '../lib/useSupabaseReturns';
 import { useStaff } from '../lib/useStaff';
 import { formatMoney, formatDate, formatDateTime } from '../lib/format';
 import { exportCSV, printReport } from '../lib/exportUtils';
@@ -37,17 +41,26 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = { cash: 'Cash', mpesa: 'M-
 export default function ReportsScreen({ navigation }: any) {
   const t = useTheme();
   const { business } = useAuth();
-  const sales = useCollection<Sale>('sales');
-  const expenses = useCollection<Expense>('expenses');
-  const products = useCollection<Product>('products');
-  const customers = useCollection<Customer>('customers');
-  const returns = useCollection<SaleReturn>('saleReturns');
+  const sales = useSupabaseSales();
+  const expenses = useSupabaseExpenses();
+  const products = useSupabaseProducts();
+  const customers = useSupabaseCustomers();
+  const returns = useSupabaseReturns();
   const staff = useStaff();
   const [report, setReport] = useState<ReportType>('Sales');
   const [period, setPeriod] = useState<ReportPeriod>('today');
   const [customStart, setCustomStart] = useState(new Date().toISOString().slice(0, 10));
   const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0, 10));
   const currency = business?.currency;
+  useEffect(() => {
+  const unsubscribe = navigation.addListener('focus', () => {
+    expenses.reload().catch((error) => {
+      console.error('Failed to reload expenses:', error);
+    });
+  });
+
+  return unsubscribe;
+}, [navigation, expenses.reload]);
 
   // ALL date-filterable reports resolve through the same central engine
   // (lib/financeEngine.ts) used by the Dashboard, anchored to the

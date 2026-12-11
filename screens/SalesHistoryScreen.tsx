@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseSales } from '../lib/useSupabaseSales';
 import { formatMoney, formatDateTime } from '../lib/format';
 import { Sale } from '../lib/types';
 import { getPeriodRange, isTimestampInRange, ReportPeriod, REPORT_PERIOD_LABELS } from '../lib/financeEngine';
@@ -19,7 +19,7 @@ const PERIODS: ReportPeriod[] = ['today', 'yesterday', 'this_week', 'this_month'
 export default function SalesHistoryScreen({ navigation }: any) {
   const t = useTheme();
   const { business } = useAuth();
-  const sales = useCollection<Sale>('sales');
+ const sales = useSupabaseSales();
   const [period, setPeriod] = useState<ReportPeriod>('today');
   const [search, setSearch] = useState('');
 

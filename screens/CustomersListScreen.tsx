@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
 import { formatMoney } from '../lib/format';
 import { Customer } from '../lib/types';
 import { useIsWideScreen } from '../lib/responsive';
@@ -19,8 +19,17 @@ export default function CustomersListScreen({ navigation }: any) {
   const t = useTheme();
   const isWide = useIsWideScreen();
   const { business } = useAuth();
-  const customers = useCollection<Customer>('customers');
-  const [search, setSearch] = useState('');
+ const customers = useSupabaseCustomers();
+
+React.useEffect(() => {
+  const unsubscribe = navigation.addListener('focus', () => {
+    customers.reload();
+  });
+
+  return unsubscribe;
+}, [navigation, customers.reload]);
+
+const [search, setSearch] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

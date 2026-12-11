@@ -1,0 +1,77 @@
+<Card style={{ padding: spacing.lg, marginTop: spacing.lg }}>
+  <Text
+    style={{
+      fontSize: 18,
+      fontWeight: '800',
+      color: t.text,
+      marginBottom: spacing.md,
+    }}
+  >
+    Prescription
+  </Text>
+
+  <Input
+    label="Medication Name"
+    value={medicationName}
+    onChangeText={setMedicationName}
+    placeholder="e.g. Amoxicillin"
+  />
+
+  <Input
+    label="Generic Name"
+    value={genericName}
+    onChangeText={setGenericName}
+    placeholder="e.g. Amoxicillin"
+  />
+
+  <Input
+    label="Strength"
+    value={strength}
+    onChangeText={setStrength}
+    placeholder="e.g. 500 mg"
+  />
+
+  <Input
+    label="Dosage Form"
+    value={dosageForm}
+    onChangeText={setDosageForm}
+    placeholder="e.g. Tablet, Capsule, Syrup"
+  />
+
+  <Input
+    label="Dose"
+    value={dose}
+    onChangeText={setDose}
+    placeholder="e.g. 1 tablet"
+  />
+
+  <Input
+    label="Frequency"
+    value={frequency}
+    onChangeText={setFrequency}
+    placeholder="e.g. 3 times daily"
+  />
+
+  <Input
+    label="Duration"
+    value={duration}
+    onChangeText={setDuration}
+    placeholder="e.g. 5 days"
+  />
+
+  <Input
+    label="Quantity"
+    value={quantity}
+    onChangeText={setQuantity}
+    placeholder="e.g. 15"
+    keyboardType="numeric"
+  />
+
+  <Input
+    label="Instructions"
+    value={prescriptionInstructions}
+    onChangeText={setPrescriptionInstructions}
+    placeholder="e.g. Take after meals"
+    multiline
+  />
+</Card>

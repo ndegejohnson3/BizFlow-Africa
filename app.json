@@ -16,7 +16,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.primecare64.agonpreview"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -33,6 +34,10 @@
       "eas": {
         "projectId": "43c4bf9a-bcd6-4de4-87c5-ce033d60845e"
       }
-    }
+    },
+    "plugins": [
+      "expo-image",
+      "expo-secure-store"
+    ]
   }
 }

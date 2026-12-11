@@ -1,7 +1,7 @@
 // Shared inventory intelligence utilities.
 // All "Money At Risk" and expiry-alert calculations across the app must go
 // through these functions so the numbers are always derived live from the
-// actual product records in the database (AsyncStorage-backed tables) and
+// actual product records supplied by the application data layer and
 // never hardcoded.
 //
 // The actual date/expiry math now lives in ./dateEngine.ts (the single

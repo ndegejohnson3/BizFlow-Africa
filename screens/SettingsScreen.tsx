@@ -18,6 +18,7 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function SettingsScreen({ navigation }: any) {
   const t = useTheme();
   const { user, business, updateBusiness, updateUser, logout } = useAuth();
+  const isOwner = user?.role === 'owner';
   const [name, setName] = useState(business?.name || '');
   const [location, setLocation] = useState(business?.location || '');
   const [openingHours, setOpeningHours] = useState(business?.openingHours || '');
@@ -28,11 +29,15 @@ export default function SettingsScreen({ navigation }: any) {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   const save = async () => {
+  if (isOwner) {
     await updateBusiness({ name, location, openingHours, currency });
-    await updateUser({ fullName, phone });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+  }
+
+  await updateUser({ fullName, phone });
+
+  setSaved(true);
+  setTimeout(() => setSaved(false), 2000);
+};
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
@@ -53,10 +58,37 @@ export default function SettingsScreen({ navigation }: any) {
 
         <Text style={{ fontWeight: '800', color: t.text, marginBottom: spacing.md }}>Business Profile</Text>
         <Card style={{ marginBottom: spacing.lg }}>
-          <Input label="Business name" value={name} onChangeText={setName} icon="storefront-outline" />
-          <Input label="Location" value={location} onChangeText={setLocation} icon="location-outline" />
-          <Input label="Opening hours" value={openingHours} onChangeText={setOpeningHours} icon="time-outline" />
-          <Select label="Currency" value={currency} options={CURRENCIES.map((c) => ({ label: c.label, value: c.code }))} onChange={setCurrency} />
+          <Input
+  label="Business name"
+  value={name}
+  onChangeText={setName}
+  icon="storefront-outline"
+  editable={isOwner}
+/>
+
+<Input
+  label="Location"
+  value={location}
+  onChangeText={setLocation}
+  icon="location-outline"
+  editable={isOwner}
+/>
+
+<Input
+  label="Opening hours"
+  value={openingHours}
+  onChangeText={setOpeningHours}
+  icon="time-outline"
+  editable={isOwner}
+/>
+
+<Select
+  label="Currency"
+  value={currency}
+  options={CURRENCIES.map((c) => ({ label: c.label, value: c.code }))}
+  onChange={setCurrency}
+  disabled={!isOwner}
+/>
         </Card>
 
         {saved && (

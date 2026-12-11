@@ -53,6 +53,7 @@ export async function ensureSeedData(): Promise<void> {
     id: demoBizId,
     name: 'Jiwezee Pharmacy (Demo)',
     type: 'pharmacy',
+    productPackage: 'PHARMACY_POS',
     country: 'Kenya',
     currency: 'KES',
     location: 'Ngara, Nairobi',
@@ -419,7 +420,7 @@ export async function ensureSeedData(): Promise<void> {
     extraBusinesses.push({
       id: bizId,
       name,
-      type,
+      type,productPackage: 'GENERAL_POS',
       country: 'Kenya',
       currency: 'KES',
       subscriptionTier: tier as any,

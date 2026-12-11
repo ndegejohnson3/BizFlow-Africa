@@ -107,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       id: bizId,
       name: input.businessName,
       type: input.businessType,
+      productPackage: 'GENERAL_POS',
       country: input.country,
       currency: input.country === 'Kenya' ? 'KES' : 'KES',
       subscriptionTier: 'FREE',

@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Modal, Pressable, ScrollView, Text, View, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseSales } from '../lib/useSupabaseSales';
+import { useSupabaseFollowUps } from '../lib/useSupabaseFollowUps';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseAppointments } from '../lib/useSupabaseAppointments';
 import { formatMoney, formatDate, formatDateTime } from '../lib/format';
 import { Customer, Sale, Appointment, FollowUp } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
@@ -20,12 +23,14 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function CustomerDetailScreen({ navigation, route }: any) {
   const t = useTheme();
   const { business, user, addAuditLog } = useAuth();
-  const customers = useCollection<Customer>('customers');
-  const sales = useCollection<Sale>('sales');
-  const appointments = useCollection<Appointment>('appointments');
-  const followUps = useCollection<FollowUp>('followUps');
-  const customer = customers.items.find((c) => c.id === route.params.customerId);
+  const appointments = useSupabaseAppointments();
+  const followUps = useSupabaseFollowUps();
+const customers = useSupabaseCustomers();
+const sales = useSupabaseSales();
 
+const customer = customers.items.find(
+  (c) => c.id === route.params.customerId
+);
   const [followModal, setFollowModal] = useState(false);
   const [reason, setReason] = useState('Follow-up check-in');
   const [dueDate, setDueDate] = useState(new Date().toISOString().slice(0, 10));
@@ -53,12 +58,31 @@ export default function CustomerDetailScreen({ navigation, route }: any) {
     setFollowModal(false);
   };
 
-  const deleteCustomer = async () => {
+    const deleteCustomer = async () => {
+  if (customer.outstandingBalance > 0) {
+    setConfirmDelete(false);
+    Alert.alert(
+      'Customer has outstanding balance',
+      `You cannot delete ${customer.fullName} while they still owe ${formatMoney(customer.outstandingBalance, business?.currency)}. Record the payment first.`
+    );
+    return;
+  }
+
+  try {
     await customers.remove(customer.id);
     setConfirmDelete(false);
     navigation.goBack();
-  };
+  } catch (error) {
+    console.error('Failed to delete customer:', error);
 
+    Alert.alert(
+      'Unable to delete customer',
+      error instanceof Error
+        ? error.message
+        : 'You do not have permission to delete customers.'
+    );
+  }
+};
   const recordPayment = async () => {
     setPaymentError('');
     const amount = Number(paymentAmount);

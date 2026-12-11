@@ -3,7 +3,7 @@ import { ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseExpenses } from '../lib/useSupabaseExpenses';
 import { Expense, PaymentMethod } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
 import Input from '../components/Input';
@@ -19,7 +19,7 @@ const METHODS: { label: string; value: PaymentMethod }[] = [
 export default function ExpenseFormScreen({ navigation }: any) {
   const t = useTheme();
   const { user, addAuditLog } = useAuth();
-  const expenses = useCollection<Expense>('expenses');
+  const expenses = useSupabaseExpenses();
   const [category, setCategory] = useState('Supplies');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
@@ -32,31 +32,55 @@ export default function ExpenseFormScreen({ navigation }: any) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const save = async () => {
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) { setError('Enter a valid amount.'); return; }
-    if (!description.trim()) { setError('Enter a short description of what this expense was for.'); return; }
-    setSaving(true);
-    const amt = Number(amount);
+ const save = async () => {
+  if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+    setError('Enter a valid amount.');
+    return;
+  }
+
+  if (!description.trim()) {
+    setError('Enter a short description of what this expense was for.');
+    return;
+  }
+
+  setSaving(true);
+  setError('');
+
+  const amt = Number(amount);
+
+  try {
     await expenses.add({
       category,
       amount: amt,
-      date: new Date(date).toISOString(),
+      date,
       supplier,
       paymentMethod,
       description,
       receiptUri,
-      // Captured automatically from the logged-in user — this is what lets
-      // the Financial Engine / Reports show which staff member incurred or
-      // recorded every expense, exactly as required.
       staffId: user?.id,
       staffName: user?.fullName,
       reference,
       notes,
     });
-    await addAuditLog('Recorded expense', 'Expense', `${category} \u00b7 KES ${amt.toLocaleString()}`);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Failed to save expense.');
     setSaving(false);
-    navigation.goBack();
-  };
+    return;
+  }
+
+  try {
+    await addAuditLog(
+      'Recorded expense',
+      'Expense',
+      `${category} · KES ${amt.toLocaleString()}`
+    );
+  } catch (auditError) {
+    console.error('Expense saved, but audit logging failed:', auditError);
+  }
+
+  setSaving(false);
+  navigation.goBack();
+};
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>

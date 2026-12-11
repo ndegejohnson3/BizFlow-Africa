@@ -4,9 +4,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseAppointments } from '../lib/useSupabaseAppointments';
+import { useSupabaseFollowUps } from '../lib/useSupabaseFollowUps';
 import { formatMoney, formatDate, isSameDay } from '../lib/format';
-import { Product, Customer, Appointment, FollowUp } from '../lib/types';
 import { daysRemainingFor } from '../lib/inventoryIntel';
 import ScreenHeader from '../components/ScreenHeader';
 import Card from '../components/Card';
@@ -28,10 +30,10 @@ interface Alert {
 export default function NotificationsScreen({ navigation }: any) {
   const t = useTheme();
   const { business, updateBusiness } = useAuth();
-  const products = useCollection<Product>('products');
-  const customers = useCollection<Customer>('customers');
-  const appointments = useCollection<Appointment>('appointments');
-  const followUps = useCollection<FollowUp>('followUps');
+  const products = useSupabaseProducts();
+const customers = useSupabaseCustomers();
+const appointments = useSupabaseAppointments();
+const followUps = useSupabaseFollowUps();
   const today = new Date();
 
   // Alerts are sorted by real business urgency, not by category: already-

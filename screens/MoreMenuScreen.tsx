@@ -15,20 +15,49 @@ import MobileHeader from '../components/MobileHeader';
 export default function MoreMenuScreen({ navigation }: any) {
   const t = useTheme();
   const isWide = useIsWideScreen();
-  const { user, business } = useAuth();
+  const { user, business, hasProductFeature } = useAuth();
 
   const menu: { icon: keyof typeof Ionicons.glyphMap; label: string; subtitle: string; screen: string; color: string }[] = [
-    { icon: 'receipt-outline', label: 'Sales History', subtitle: 'Every transaction, invoice & return', screen: 'SalesHistory', color: t.brand },
-    { icon: 'wallet-outline', label: 'Expenses', subtitle: 'Track spending & receipts', screen: 'Expenses', color: t.danger },
-    { icon: 'calendar-outline', label: 'Appointments', subtitle: 'Bookings calendar & schedule', screen: 'Appointments', color: t.purple },
-    { icon: 'alarm-outline', label: 'Follow-ups', subtitle: 'Reminders due for customers', screen: 'FollowUps', color: t.accent },
-    { icon: 'people-circle-outline', label: 'Staff', subtitle: 'Manage your team & roles', screen: 'Staff', color: t.info },
-    { icon: 'bar-chart-outline', label: 'Reports', subtitle: 'Sales, profit & inventory reports', screen: 'Reports', color: t.brand },
-    { icon: 'notifications-outline', label: 'Notifications', subtitle: 'Smart alerts & reminders', screen: 'Notifications', color: t.accent },
-    { icon: 'search-outline', label: 'Search', subtitle: 'Find anything across your business', screen: 'Search', color: t.textMuted },
-    { icon: 'card-outline', label: 'Subscription & Billing', subtitle: 'Manage your plan', screen: 'Subscription', color: t.success },
-    { icon: 'settings-outline', label: 'Settings', subtitle: 'Business profile & preferences', screen: 'Settings', color: t.textMuted },
-  ];
+  { icon: 'receipt-outline', label: 'Sales History', subtitle: 'Every transaction, invoice & return', screen: 'SalesHistory', color: t.brand },
+  { icon: 'wallet-outline', label: 'Expenses', subtitle: 'Track spending & receipts', screen: 'Expenses', color: t.danger },
+  { icon: 'calendar-outline', label: 'Appointments', subtitle: 'Bookings calendar & schedule', screen: 'Appointments', color: t.purple },
+  { icon: 'alarm-outline', label: 'Follow-ups', subtitle: 'Reminders due for customers', screen: 'FollowUps', color: t.accent },
+  { icon: 'people-circle-outline', label: 'Staff', subtitle: 'Manage your team & roles', screen: 'Staff', color: t.info },
+  { icon: 'notifications-outline', label: 'Notifications', subtitle: 'Smart alerts & reminders', screen: 'Notifications', color: t.accent },
+  { icon: 'search-outline', label: 'Search', subtitle: 'Find anything across your business', screen: 'Search', color: t.textMuted },
+  { icon: 'card-outline', label: 'Subscription & Billing', subtitle: 'Manage your plan', screen: 'Subscription', color: t.success },
+  { icon: 'settings-outline', label: 'Settings', subtitle: 'Business profile & preferences', screen: 'Settings', color: t.textMuted },
+];
+
+if (business?.productPackage === 'CLINIC_HMS') {
+  menu.splice(0, 0, {
+    icon: 'medkit-outline',
+    label: 'Clinic HMS',
+    subtitle: 'Patients, visits & clinical records',
+    screen: 'ClinicHMS',
+    color: t.purple,
+  });
+
+  if (user?.role === 'owner' || user?.role === 'manager') {
+    menu.splice(1, 0, {
+      icon: 'pricetags-outline',
+      label: 'Billing Configuration',
+      subtitle: 'Manage clinic services & prices',
+      screen: 'BillingConfiguration',
+      color: t.success,
+    });
+  }
+}
+
+if (user?.role === 'owner' || user?.role === 'manager' || user?.role === 'accountant') {
+  menu.splice(5, 0, {
+    icon: 'bar-chart-outline',
+    label: 'Reports',
+    subtitle: 'Sales, profit & inventory reports',
+    screen: 'Reports',
+    color: t.brand,
+  });
+}
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
@@ -67,3 +96,5 @@ export default function MoreMenuScreen({ navigation }: any) {
     </SafeAreaView>
   );
 }
+
+

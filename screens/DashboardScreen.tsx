@@ -3,8 +3,14 @@ import { RefreshControl, ScrollView, Text, View, Pressable } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
+import { useSupabaseSales } from '../lib/useSupabaseSales';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseReturns } from '../lib/useSupabaseReturns';
+import { useSupabaseExpenses } from '../lib/useSupabaseExpenses';
+import { useSupabaseAppointments } from '../lib/useSupabaseAppointments';
+import { useSupabaseFollowUps } from '../lib/useSupabaseFollowUps';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
 import { formatMoney, formatDateTime, formatDate, isSameDay } from '../lib/format';
 import { Sale, Expense, Customer, Product, Appointment, FollowUp, SaleReturn } from '../lib/types';
 import { computeMoneyAtRisk, getAttentionItems, RiskStatus, daysRemainingFor, classifyExpiry, formatDaysRemainingLabel } from '../lib/inventoryIntel';
@@ -20,16 +26,18 @@ import EmptyState from '../components/EmptyState';
 import MobileHeader from '../components/MobileHeader';
 
 export default function DashboardScreen({ navigation }: any) {
+  
   const t = useTheme();
   const isWide = useIsWideScreen();
   const { user, business, updateBusiness } = useAuth();
-  const sales = useCollection<Sale>('sales');
-  const expenses = useCollection<Expense>('expenses');
-  const customers = useCollection<Customer>('customers');
-  const products = useCollection<Product>('products');
-  const appointments = useCollection<Appointment>('appointments');
-  const followUps = useCollection<FollowUp>('followUps');
-  const returns = useCollection<SaleReturn>('saleReturns');
+const sales = useSupabaseSales();
+const expenses = useSupabaseExpenses();
+const customers = useSupabaseCustomers();
+const products = useSupabaseProducts();
+const appointments = useSupabaseAppointments();
+const followUps = useSupabaseFollowUps();
+const returns = useSupabaseReturns();
+
 
   const [refreshing, setRefreshing] = React.useState(false);
   const onRefresh = async () => {

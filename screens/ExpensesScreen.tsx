@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseExpenses } from '../lib/useSupabaseExpenses';
 import { formatMoney, formatDate } from '../lib/format';
 import { Expense } from '../lib/types';
 import { getPeriodRange, isDateOnlyInRange, ReportPeriod, REPORT_PERIOD_LABELS } from '../lib/financeEngine';
@@ -18,7 +18,7 @@ const FILTERS: ReportPeriod[] = ['today', 'this_week', 'this_month', 'last_month
 export default function ExpensesScreen({ navigation }: any) {
   const t = useTheme();
   const { business } = useAuth();
-  const expenses = useCollection<Expense>('expenses');
+  const expenses = useSupabaseExpenses();
   const [filter, setFilter] = useState<ReportPeriod>('this_month');
 
   const filtered = useMemo(() => {

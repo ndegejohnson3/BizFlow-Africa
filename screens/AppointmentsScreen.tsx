@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseAppointments } from '../lib/useSupabaseAppointments';
 import { formatDate } from '../lib/format';
 import { Appointment, AppointmentStatus } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
@@ -24,7 +24,7 @@ function weekDays(anchor: Date) {
 
 export default function AppointmentsScreen({ navigation }: any) {
   const t = useTheme();
-  const appointments = useCollection<Appointment>('appointments');
+  const appointments = useSupabaseAppointments();
   const [anchor, setAnchor] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
   const [actionAppt, setActionAppt] = useState<Appointment | null>(null);
@@ -39,10 +39,22 @@ export default function AppointmentsScreen({ navigation }: any) {
   const countForDay = (iso: string) => appointments.items.filter((a) => a.date === iso).length;
 
   const setStatus = async (status: AppointmentStatus) => {
-    if (actionAppt) await appointments.update(actionAppt.id, { status });
-    setActionAppt(null);
-  };
+  if (!actionAppt) return;
 
+  try {
+    await appointments.update(actionAppt.id, { status });
+    setActionAppt(null);
+  } catch (error) {
+    console.error('Failed to update appointment:', error);
+
+    Alert.alert(
+      'Unable to update appointment',
+      error instanceof Error
+        ? error.message
+        : 'You do not have permission to update appointments.'
+    );
+  }
+};
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>
       <ScreenHeader

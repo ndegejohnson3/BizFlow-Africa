@@ -4,9 +4,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseSubscriptions } from '../lib/useSupabaseSubscriptions';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
 import { useStaff } from '../lib/useStaff';
-import { SUBSCRIPTION_PLANS, SubscriptionTier, SubscriptionRecord, Customer, Product } from '../lib/types';
+import { SUBSCRIPTION_PLANS, SubscriptionTier } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -16,9 +18,9 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function SubscriptionScreen({ navigation }: any) {
   const t = useTheme();
   const { business, updateBusiness } = useAuth();
-  const subs = useCollection<SubscriptionRecord>('subscriptions');
-  const customers = useCollection<Customer>('customers');
-  const products = useCollection<Product>('products');
+ const subs = useSupabaseSubscriptions();
+  const customers = useSupabaseCustomers();
+const products = useSupabaseProducts();
   const staff = useStaff();
   const [pendingTier, setPendingTier] = useState<SubscriptionTier | null>(null);
 
@@ -33,7 +35,7 @@ export default function SubscriptionScreen({ navigation }: any) {
   };
 
   const usage = [
-    { label: 'Staff Users', used: staff.items.length, limit: currentPlan.limits.maxUsers },
+    { label: 'Staff Users', used: staff.items.length + 1, limit: currentPlan.limits.maxUsers },
     { label: 'Customers', used: customers.items.length, limit: currentPlan.limits.maxCustomers },
     { label: 'Products', used: products.items.filter((p) => !p.isService).length, limit: currentPlan.limits.maxProducts },
   ];

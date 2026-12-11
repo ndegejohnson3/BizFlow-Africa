@@ -1,8 +1,13 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { supabase } from '../utils/supabase';
-import { genId } from './id';
-import { getTable, setTable, getItem, setItem, removeItem } from './storage';
-import { User, Business, BusinessType, AuditLog } from './types';
+import type {
+  User,
+  Business,
+  BusinessType,
+  AuditLog,
+  ProductFeature,
+} from './types';
+import { hasProductFeature } from './types';
 
 interface SignupInput {
   fullName: string;
@@ -18,6 +23,7 @@ interface AuthContextValue {
   ready: boolean;
   user: User | null;
   business: Business | null;
+  hasProductFeature: (feature: ProductFeature) => boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   loginDemo: () => Promise<void>;
@@ -38,78 +44,107 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<Business | null>(null);
 
   useEffect(() => {
-  let mounted = true;
+    let mounted = true;
 
-  (async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const initializeAuth = async () => {
+      try {
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
 
-    if (!mounted) return;
+        if (sessionError) {
+          console.error('AUTH SESSION LOAD ERROR:', sessionError);
+        }
 
-    if (session?.user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', session.user.id)
-        .single();
+        if (!mounted) return;
 
-      if (profile) {
-        setUser({
-          id: profile.id,
-          fullName: profile.full_name,
-          email: profile.email,
-          phone: profile.phone || '',
-          passwordHash: '',
-          role: profile.role,
-          businessId: profile.business_id,
-          active: profile.active,
-          createdAt: profile.created_at,
-          permissions: profile.permissions || undefined,
-          avatarColor: profile.avatar_color || undefined,
-        });
-
-        if (profile.business_id) {
-          const { data: biz } = await supabase
-            .from('businesses')
+        if (session?.user) {
+          const { data: profile, error: profileError } = await supabase
+            .from('profiles')
             .select('*')
-            .eq('id', profile.business_id)
+            .eq('id', session.user.id)
             .single();
 
-          if (biz) {
-            setBusiness({
-              id: biz.id,
-              name: biz.name,
-              type: biz.type,
-              country: biz.country,
-              currency: biz.currency,
-              location: biz.location || undefined,
-              openingHours: biz.opening_hours || undefined,
-              employeesCount: biz.employees_count || undefined,
-              inventorySize: biz.inventory_size || undefined,
-              wantsReminders: biz.wants_reminders ?? undefined,
-              wantsExpenseTracking: biz.wants_expense_tracking ?? undefined,
-              subscriptionTier: biz.subscription_tier,
-              onboardingComplete: biz.onboarding_complete,
-              isDemo: biz.is_demo ?? undefined,
-              createdAt: biz.created_at,
-              ownerId: biz.owner_id,
-              notifyLowStock: biz.notify_low_stock,
-              notifyExpiry: biz.notify_expiry,
-              notifyPayments: biz.notify_payments,
-              notifyAppointments: biz.notify_appointments,
-              notifyFollowups: biz.notify_followups,
-              firstSaleDone: biz.first_sale_done ?? undefined,
+          if (profileError) {
+            console.error('AUTH INITIAL PROFILE LOAD ERROR:', profileError);
+          }
+
+          if (profile && mounted) {
+            if (profile.active === false) {
+              await supabase.auth.signOut();
+              setUser(null);
+              setBusiness(null);
+              return;
+            }
+
+            setUser({
+              id: profile.id,
+              fullName: profile.full_name,
+              email: profile.email,
+              phone: profile.phone || '',
+              passwordHash: '',
+              role: profile.role,
+              businessId: profile.business_id,
+              active: profile.active,
+              createdAt: profile.created_at,
+              permissions: profile.permissions || undefined,
+              avatarColor: profile.avatar_color || undefined,
             });
+
+            if (profile.business_id) {
+              const { data: biz, error: businessError } = await supabase
+                .from('businesses')
+                .select('*')
+                .eq('id', profile.business_id)
+                .single();
+
+              if (businessError) {
+                console.error('AUTH INITIAL BUSINESS LOAD ERROR:', businessError);
+              }
+
+              if (biz && mounted) {
+                setBusiness({
+                  id: biz.id,
+                  name: biz.name,
+                  productPackage: biz.product_package ?? 'GENERAL_POS',
+                  type: biz.type,
+                  country: biz.country,
+                  currency: biz.currency,
+                  location: biz.location || undefined,
+                  openingHours: biz.opening_hours || undefined,
+                  employeesCount: biz.employees_count || undefined,
+                  inventorySize: biz.inventory_size || undefined,
+                  wantsReminders: biz.wants_reminders ?? undefined,
+                  wantsExpenseTracking: biz.wants_expense_tracking ?? undefined,
+                  subscriptionTier: biz.subscription_tier,
+                  onboardingComplete: biz.onboarding_complete,
+                  isDemo: biz.is_demo ?? undefined,
+                  createdAt: biz.created_at,
+                  ownerId: biz.owner_id,
+                  notifyLowStock: biz.notify_low_stock,
+                  notifyExpiry: biz.notify_expiry,
+                  notifyPayments: biz.notify_payments,
+                  notifyAppointments: biz.notify_appointments,
+                  notifyFollowups: biz.notify_followups,
+                  firstSaleDone: biz.first_sale_done ?? undefined,
+                });
+              }
+            }
           }
         }
+      } catch (error) {
+        console.error('AUTH STARTUP ERROR:', error);
+      } finally {
+        if (mounted) {
+          setReady(true);
+        }
       }
-    }
+    };
 
-    if (mounted) setReady(true);
-  })();
+    initializeAuth();
 
-  const {
+    const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange(async (_event, session) => {
     if (!mounted) return;
@@ -119,16 +154,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setBusiness(null);
       return;
     }
-
-    const { data: profile } = await supabase
+const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', session.user.id)
       .single();
+if (profileError) {
+  console.error('AUTH PROFILE LOAD ERROR:', profileError);
+}
 
     if (!mounted || !profile) return;
 
-    setUser({
+if (profile.active === false) {
+  setUser(null);
+  setBusiness(null);
+
+  setTimeout(() => {
+    supabase.auth.signOut().catch((error) => {
+      console.error('Inactive staff sign-out failed:', error);
+    });
+  }, 0);
+
+  return;
+}
+
+setUser({
       id: profile.id,
       fullName: profile.full_name,
       email: profile.email,
@@ -154,6 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           id: biz.id,
           name: biz.name,
           type: biz.type,
+          productPackage: biz.product_package ?? 'GENERAL_POS',
           country: biz.country,
           currency: biz.currency,
           location: biz.location || undefined,
@@ -224,7 +275,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return { ok: true };
 }, []);
   const loginDemo = useCallback(async () => {
-  return;
+  const { error } = await supabase.auth.signInWithPassword({
+    email: 'demo@bizflowafrica.com',
+    password: 'demo1234',
+  });
+
+  if (error) {
+    console.error('Demo login failed:', error);
+    throw new Error(error.message);
+  }
 }, []);
 
   const signup = useCallback(async (input: SignupInput) => {
@@ -328,6 +387,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     p_notify_appointments: patch.notifyAppointments ?? null,
     p_notify_followups: patch.notifyFollowups ?? null,
     p_first_sale_done: patch.firstSaleDone ?? null,
+
   });
 
   if (error) {
@@ -374,21 +434,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   setUser(updatedUser);
 }, [user]);
   const value: AuthContextValue = {
-    ready,
-    user,
-    business,
-    isAdmin: user?.role === 'platform_admin',
-    login,
-    loginDemo,
-    signup,
-    logout,
-    completeOnboarding,
-    updateBusiness,
-    updateUser,
-    addAuditLog,
-  };
+  ready,
+  user,
+  business,
+  hasProductFeature: (feature) =>
+    business ? hasProductFeature(business.productPackage, feature) : false,
+  isAdmin: user?.role === 'platform_admin',
+  login,
+  loginDemo,
+  signup,
+  logout,
+  completeOnboarding,
+  updateBusiness,
+  updateUser,
+  addAuditLog,
+};
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
@@ -396,3 +458,4 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+

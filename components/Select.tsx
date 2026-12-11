@@ -11,9 +11,10 @@ interface Props {
   options: Option[];
   onChange: (v: string) => void;
   placeholder?: string;
+  disabled?: boolean;
 }
 
-export default function Select({ label, value, options, onChange, placeholder = 'Select...' }: Props) {
+export default function Select({ label, value, options, onChange, placeholder = 'Select...', disabled = false }: Props) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
@@ -21,7 +22,19 @@ export default function Select({ label, value, options, onChange, placeholder = 
   return (
     <View style={{ marginBottom: spacing.md }}>
       {label ? <Text style={[styles.label, { color: t.textMuted }]}>{label}</Text> : null}
-      <Pressable onPress={() => setOpen(true)} style={[styles.wrap, { backgroundColor: t.bgAlt, borderColor: t.border }]}>
+      <Pressable
+  onPress={() => {
+    if (!disabled) setOpen(true);
+  }}
+  style={[
+    styles.wrap,
+    {
+      backgroundColor: t.bgAlt,
+      borderColor: t.border,
+      opacity: disabled ? 0.6 : 1,
+    },
+  ]}
+>
         <Text style={{ color: selected ? t.text : t.textFaint, fontSize: 15.5 }}>{selected ? selected.label : placeholder}</Text>
         <Ionicons name='chevron-down' size={18} color={t.textFaint} />
       </Pressable>

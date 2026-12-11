@@ -4,9 +4,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+
+import { useSupabaseSales } from '../lib/useSupabaseSales';
 import { formatMoney, formatDateTime } from '../lib/format';
-import { Sale, SaleReturn, ReturnItem, Product, InventoryTransaction, Customer, PaymentMethod, hasPermission } from '../lib/types';
+import { useSupabaseReturns } from '../lib/useSupabaseReturns';
+import { Sale, SaleReturn, ReturnItem, PaymentMethod, hasPermission } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
@@ -26,11 +28,9 @@ const REFUND_METHODS: { label: string; value: PaymentMethod }[] = [
 export default function SaleDetailScreen({ navigation, route }: any) {
   const t = useTheme();
   const { business, user, addAuditLog } = useAuth();
-  const sales = useCollection<Sale>('sales');
-  const returns = useCollection<SaleReturn>('saleReturns');
-  const products = useCollection<Product>('products');
-  const invTx = useCollection<InventoryTransaction>('inventoryTransactions');
-  const customers = useCollection<Customer>('customers');
+  const sales = useSupabaseSales();
+  const returns = useSupabaseReturns();
+
 
   const saleId: string | undefined = route.params?.saleId;
   const passedSale: Sale | undefined = route.params?.sale;
@@ -89,84 +89,119 @@ export default function SaleDetailScreen({ navigation, route }: any) {
     setReturnModal(true);
   };
 
-  const submitReturn = async () => {
-    setReturnError('');
-    const qty = Number(returnQty);
-    const chosen = returnableLines.find((r) => r.line.productId === returnProductId);
-    if (!chosen) { setReturnError('Select an item to return.'); return; }
-    if (!qty || qty <= 0) { setReturnError('Enter a valid quantity.'); return; }
-    if (qty > chosen.remaining) { setReturnError(`Only ${chosen.remaining} unit(s) of this item can still be returned.`); return; }
-    if (!returnReason.trim()) { setReturnError('Enter a reason for this return.'); return; }
+  
+const submitReturn = async () => {
+  setReturnError('');
 
-    setProcessingReturn(true);
+  const qty = Number(returnQty);
+  const chosen = returnableLines.find(
+    (r) => r.line.productId === returnProductId
+  );
+
+  if (!chosen) {
+    setReturnError('Select an item to return.');
+    return;
+  }
+
+  if (!qty || qty <= 0) {
+    setReturnError('Enter a valid quantity.');
+    return;
+  }
+
+  if (qty > chosen.remaining) {
+    setReturnError(
+      `Only ${chosen.remaining} unit(s) of this item can still be returned.`
+    );
+    return;
+  }
+
+  if (!returnReason.trim()) {
+    setReturnError('Enter a reason for this return.');
+    return;
+  }
+
+  setProcessingReturn(true);
+
+  try {
+    const line = chosen.line;
+
+    const returnItem: ReturnItem = {
+      productId: line.productId,
+      name: line.name,
+      batchNumber: line.batchNumber,
+      qty,
+      price: line.price,
+      cost: line.cost,
+      subtotal: qty * line.price,
+    };
+
+    const totalRefunded = returnItem.subtotal;
+    const costReversed = qty * line.cost;
+
+    // Supabase processes the return, inventory restock,
+    // inventory transaction, sale rollup and customer balance
+    // together in one atomic database transaction.
+    const processedReturn = await returns.add({
+      saleId: sale.id,
+      saleReceiptNo: sale.receiptNo,
+      items: [returnItem],
+      totalRefunded,
+      costReversed,
+      reason: returnReason.trim(),
+      staffId: user?.id,
+      staffName: user?.fullName,
+      refundMethod,
+      restocked: false, // Actual status is determined by Supabase.
+    });
+
+    // Refresh the original sale to retrieve its updated return total.
     try {
-      const line = chosen.line;
-      // Refund is calculated from the ORIGINAL sale price and the ORIGINAL
-      // batch's cost price recorded at the time of sale — never today's
-      // price/cost — so refunds and COGS reversal are always accurate to
-      // what actually happened.
-      const returnItem: ReturnItem = {
-        productId: line.productId,
-        name: line.name,
-        batchNumber: line.batchNumber,
-        qty,
-        price: line.price,
-        cost: line.cost,
-        subtotal: qty * line.price,
-      };
-      const totalRefunded = returnItem.subtotal;
-      const costReversed = qty * line.cost;
-
-      // Restock: add the returned quantity back onto the SAME batch
-      // (Product row) it was sold from, if that batch still exists. If the
-      // batch is by now expired, the restocked units correctly show as
-      // expired/unsellable through the existing ExpiryGuard engine — no
-      // special-casing needed here.
-      const freshProducts = await products.getAllRaw();
-      const originalBatch = freshProducts.find((p) => p.id === line.productId && p.businessId === business?.id);
-      let restocked = false;
-      if (originalBatch) {
-        await products.update(originalBatch.id, { quantity: originalBatch.quantity + qty });
-        await invTx.add({ productId: originalBatch.id, productName: originalBatch.name, type: 'return', quantity: qty, reason: `Return against ${sale.receiptNo}: ${returnReason.trim()}`, staffName: user?.fullName });
-        restocked = true;
-      }
-
-      await returns.add({
-        saleId: sale.id,
-        saleReceiptNo: sale.receiptNo,
-        items: [returnItem],
-        totalRefunded,
-        costReversed,
-        reason: returnReason.trim(),
-        staffId: user?.id,
-        staffName: user?.fullName,
-        refundMethod,
-        restocked,
-      });
-
-      // The original sale's line items are NEVER rewritten — only this
-      // rollup field changes, preserving full historical/audit integrity.
-      await sales.update(sale.id, { totalReturned: (sale.totalReturned || 0) + totalRefunded });
-
-      // If this sale was sold on credit/partially paid, the customer now
-      // legitimately owes less. A fully-paid sale's refund is a cash/method
-      // reversal that does not touch the customer's account balance.
-      if (sale.customerId && sale.balance > 0) {
-        const customer = customers.items.find((c) => c.id === sale.customerId);
-        if (customer) {
-          const reduction = Math.min(customer.outstandingBalance, totalRefunded);
-          await customers.update(customer.id, { outstandingBalance: Math.max(0, customer.outstandingBalance - reduction) });
-        }
-      }
-
-      await addAuditLog('Processed return', 'Sale', `${sale.receiptNo} \u00b7 ${line.name} x${qty} \u00b7 ${formatMoney(totalRefunded, business?.currency)}`);
-
-      setReturnModal(false);
-      setConfirmInfo({ title: 'Return processed', message: `${formatMoney(totalRefunded, business?.currency)} refunded for ${qty} x ${line.name}.${restocked ? ' Stock has been added back to inventory.' : ' The original batch no longer exists, so no stock was restocked.'}` });
-    } finally {
-      setProcessingReturn(false);
+      await sales.reload();
+    } catch (refreshError) {
+      console.error('Return saved, but sale refresh failed:', refreshError);
     }
-  };
+
+    // Audit logging must not make a successful refund appear to fail.
+    try {
+      await addAuditLog(
+        'Processed return',
+        'Sale',
+        `${sale.receiptNo} · ${line.name} x${qty} · ${formatMoney(
+          processedReturn.totalRefunded,
+          business?.currency
+        )}`
+      );
+    } catch (auditError) {
+      console.error('Return saved, but audit logging failed:', auditError);
+    }
+
+    setReturnModal(false);
+
+    setConfirmInfo({
+      title: 'Return processed',
+      message: `${formatMoney(
+        processedReturn.totalRefunded,
+        business?.currency
+      )} refunded for ${qty} x ${line.name}.${
+        processedReturn.restocked
+          ? ' Stock has been added back to inventory.'
+          : ' No stock was restocked.'
+      }`,
+    });
+  } catch (error) {
+    console.error('Failed to process return:', error);
+
+    setReturnError(
+      error instanceof Error
+        ? error.message
+        : 'Failed to process return. Please try again.'
+    );
+  } finally {
+    setProcessingReturn(false);
+  }
+};
+
+    
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top']}>

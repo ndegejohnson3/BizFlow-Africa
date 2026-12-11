@@ -1,8 +1,5 @@
-import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { useFonts } from 'expo-font';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -43,6 +40,14 @@ import SearchScreen from './screens/SearchScreen';
 import SubscriptionScreen from './screens/SubscriptionScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import AdminScreen from './screens/AdminScreen';
+import ClinicHMSScreen from './screens/ClinicHMSScreen';
+import ReceptionTriageScreen from './screens/ReceptionTriageScreen';
+import OPDQueueScreen from './screens/OPDQueueScreen';
+import ClinicianConsultationScreen from './screens/ClinicianConsultationScreen';
+import LaboratoryScreen from './screens/LaboratoryScreen';
+import PharmacyScreen from './screens/PharmacyScreen';
+import BillingConfigurationScreen from './screens/BillingConfigurationScreen';
+import ClinicBillingScreen from './screens/ClinicBillingScreen';
 
 const AuthStackNav = createNativeStackNavigator();
 const HomeStackNav = createNativeStackNavigator();
@@ -117,6 +122,32 @@ function MoreStack() {
       <MoreStackNav.Screen name="Search" component={SearchScreen} />
       <MoreStackNav.Screen name="Subscription" component={SubscriptionScreen} />
       <MoreStackNav.Screen name="Settings" component={SettingsScreen} />
+      <MoreStackNav.Screen name="ClinicHMS" component={ClinicHMSScreen} />
+      <MoreStackNav.Screen name="ReceptionTriage" component={ReceptionTriageScreen} />
+      <MoreStackNav.Screen
+        name="OPDQueue"
+        component={OPDQueueScreen}
+      />
+      <MoreStackNav.Screen
+        name="ClinicianConsultation"
+        component={ClinicianConsultationScreen}
+      />
+      <MoreStackNav.Screen
+        name="Laboratory"
+        component={LaboratoryScreen}
+      />
+      <MoreStackNav.Screen
+        name="Pharmacy"
+        component={PharmacyScreen}
+      />
+      <MoreStackNav.Screen
+        name="ClinicBilling"
+        component={ClinicBillingScreen}
+      />
+      <MoreStackNav.Screen
+        name="BillingConfiguration"
+        component={BillingConfigurationScreen}
+      />
     </MoreStackNav.Navigator>
   );
 }
@@ -188,13 +219,6 @@ function AppShell() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    ...Ionicons.font,
-  });
-
-  if (!fontsLoaded) {
-    return null;
-  }
 
   return (
     <SafeAreaProvider>
@@ -204,3 +228,12 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+
+
+
+
+
+
+
+

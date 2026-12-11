@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing } from '../lib/theme';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseAppointments } from '../lib/useSupabaseAppointments';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
 import { useStaff } from '../lib/useStaff';
-import { Appointment, Customer } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
 import Input from '../components/Input';
 import Select from '../components/Select';
@@ -19,8 +19,8 @@ const TIME_SLOTS = Array.from({ length: 20 }, (_, i) => {
 
 export default function AppointmentFormScreen({ navigation }: any) {
   const t = useTheme();
-  const appointments = useCollection<Appointment>('appointments');
-  const customers = useCollection<Customer>('customers');
+  const appointments = useSupabaseAppointments();
+const customers = useSupabaseCustomers();
   const staff = useStaff();
 
   const [customerId, setCustomerId] = useState('');

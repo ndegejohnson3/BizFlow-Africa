@@ -1,67 +1,311 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getTable, setTable } from './storage';
+import { supabase } from '../utils/supabase';
 import { useAuth } from './AuthContext';
-import { genId } from './id';
-import { hashPassword, avatarColorFor } from './authUtils';
-import { User, Role } from './types';
+import { Role, User } from './types';
+
+type StaffCreateData = {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  role: Role;
+};
+
+type StaffPatch = Partial<
+  Pick<User, 'fullName' | 'email' | 'phone' | 'role' | 'active'>
+>;
+
+function mapProfile(row: any): User {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone || '',
+    passwordHash: '',
+    role: row.role as Role,
+    businessId: row.business_id,
+    active: row.active,
+    createdAt: row.created_at,
+    permissions: row.permissions || undefined,
+    avatarColor: row.avatar_color || undefined,
+  };
+}
 
 export function useStaff() {
-  const { business } = useAuth();
+  const { business, user } = useAuth();
   const [items, setItems] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    const all = await getTable<User>('users');
-    setItems(business ? all.filter((u) => u.businessId === business.id) : []);
-    setLoading(false);
-  }, [business?.id]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const add = useCallback(async (data: { fullName: string; email: string; phone: string; password: string; role: Role }) => {
-    if (!business) throw new Error('No business context');
-    const all = await getTable<User>('users');
-    if (all.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
-      throw new Error('A staff member with this email already exists.');
+    if (!business || !user) {
+      setItems([]);
+      setLoading(false);
+      return;
     }
-    const newUser: User = {
-      id: genId('usr_'),
-      fullName: data.fullName,
-      email: data.email,
-      phone: data.phone,
-      passwordHash: hashPassword(data.password),
-      role: data.role,
-      businessId: business.id,
-      active: true,
-      createdAt: new Date().toISOString(),
-      avatarColor: avatarColorFor(data.fullName),
-    };
-    const updated = [...all, newUser];
-    await setTable('users', updated);
-    setItems((prev) => [...prev, newUser]);
-    return newUser;
-  }, [business?.id]);
 
-  const update = useCallback(async (id: string, patch: Partial<User>) => {
-    if (!business) return;
-    // Tenant isolation: never allow moving a staff account to another business,
-    // and never touch a user that doesn't belong to the current business.
-    const { businessId: _ignored, ...safePatch } = patch as Partial<User> & { businessId?: string | null };
-    const all = await getTable<User>('users');
-    const updated = all.map((u) => (u.id === id && u.businessId === business.id ? { ...u, ...safePatch } : u));
-    await setTable('users', updated);
-    setItems((prev) => prev.map((u) => (u.id === id && u.businessId === business.id ? { ...u, ...safePatch } : u)));
-  }, [business?.id]);
+    setLoading(true);
 
-  const remove = useCallback(async (id: string) => {
-    if (!business) return;
-    // Tenant isolation: only ever remove a staff account belonging to the current business.
-    const all = await getTable<User>('users');
-    const updated = all.filter((u) => !(u.id === id && u.businessId === business.id));
-    await setTable('users', updated);
-    setItems((prev) => prev.filter((u) => u.id !== id));
-  }, [business?.id]);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select(
+          'id, full_name, email, phone, role, business_id, active, created_at, permissions, avatar_color',
+        )
+        .eq('business_id', business.id)
+        .order('created_at', { ascending: true });
 
-  return { items, loading, add, update, remove, reload: load };
+      if (error) throw error;
+
+      setItems((data || []).map(mapProfile));
+    } finally {
+      setLoading(false);
+    }
+  }, [business?.id, user?.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const add = useCallback(
+    async (data: StaffCreateData) => {
+      if (!business || !user) {
+        throw new Error('No business context');
+      }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/create-staff`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: process.env.EXPO_PUBLIC_SUPABASE_KEY || '',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fullName: data.fullName.trim(),
+            email: data.email.trim().toLowerCase(),
+            phone: data.phone.trim(),
+            password: data.password,
+            role: data.role,
+          }),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error || 'Could not create staff member.',
+        );
+      }
+
+      if (!result?.staff) {
+        throw new Error('Staff account was created without a profile.');
+      }
+
+      const newUser = mapProfile(result.staff);
+
+      setItems((prev) => [...prev, newUser]);
+
+      return newUser;
+    },
+    [business?.id, user?.id],
+  );
+
+  const update = useCallback(
+    async (id: string, patch: StaffPatch) => {
+      if (!business || !user) {
+        throw new Error('No business context');
+      }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/manage-staff`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: process.env.EXPO_PUBLIC_SUPABASE_KEY || '',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'update',
+            staffId: id,
+            ...(patch.fullName !== undefined
+              ? { fullName: patch.fullName.trim() }
+              : {}),
+            ...(patch.email !== undefined
+              ? { email: patch.email.trim().toLowerCase() }
+              : {}),
+            ...(patch.phone !== undefined
+              ? { phone: patch.phone.trim() }
+              : {}),
+            ...(patch.role !== undefined
+              ? { role: patch.role }
+              : {}),
+          }),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error || 'Could not update staff member.',
+        );
+      }
+
+      if (!result?.staff) {
+        throw new Error('Staff was updated without a profile response.');
+      }
+
+      const updatedUser = mapProfile(result.staff);
+
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? updatedUser : item)),
+      );
+
+      return updatedUser;
+    },
+    [business?.id, user?.id],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      if (!business || !user) {
+        throw new Error('No business context');
+      }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/manage-staff`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: process.env.EXPO_PUBLIC_SUPABASE_KEY || '',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'deactivate',
+            staffId: id,
+          }),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error || 'Could not deactivate staff member.',
+        );
+      }
+
+      if (!result?.staff) {
+        throw new Error(
+          'Staff was deactivated without a profile response.',
+        );
+      }
+
+      const updatedUser = mapProfile(result.staff);
+
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? updatedUser : item)),
+      );
+
+      return updatedUser;
+    },
+    [business?.id, user?.id],
+  );
+
+  const reactivate = useCallback(
+    async (id: string) => {
+      if (!business || !user) {
+        throw new Error('No business context');
+      }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+
+      const response = await fetch(
+        `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/manage-staff`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: process.env.EXPO_PUBLIC_SUPABASE_KEY || '',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            action: 'reactivate',
+            staffId: id,
+          }),
+        },
+      );
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error || 'Could not reactivate staff member.',
+        );
+      }
+
+      if (!result?.staff) {
+        throw new Error(
+          'Staff was reactivated without a profile response.',
+        );
+      }
+
+      const updatedUser = mapProfile(result.staff);
+
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? updatedUser : item)),
+      );
+
+      return updatedUser;
+    },
+    [business?.id, user?.id],
+  );
+
+  return {
+    items,
+    loading,
+    add,
+    update,
+    remove,
+    reactivate,
+    reload: load,
+  };
 }

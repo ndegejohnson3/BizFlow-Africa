@@ -4,8 +4,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
 import { useAuth } from '../lib/AuthContext';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseInventoryTransactions } from '../lib/useSupabaseInventoryTransactions';
 import { formatMoney, formatDate, formatDateTime } from '../lib/format';
+import { useSupabaseProducts } from '../lib/useSupabaseProducts';
 import { Product, InventoryTransaction, InventoryTxType } from '../lib/types';
 import { computeMoneyAtRisk, RiskStatus, RISK_LABELS, RiskItem, formatDaysRemainingLabel } from '../lib/inventoryIntel';
 import ScreenHeader from '../components/ScreenHeader';
@@ -37,8 +38,8 @@ const RISK_TONE: Record<RiskStatus, 'danger' | 'warning' | 'info'> = {
 export default function InventoryScreen({ navigation, route }: any) {
   const t = useTheme();
   const { business } = useAuth();
-  const products = useCollection<Product>('products');
-  const invTx = useCollection<InventoryTransaction>('inventoryTransactions');
+  const products = useSupabaseProducts();
+  const invTx = useSupabaseInventoryTransactions();
   const [tab, setTab] = useState<typeof TABS[number]>(route?.params?.initialTab || 'Low Stock');
   const [expiryFilter, setExpiryFilter] = useState<RiskStatus | undefined>(route?.params?.filterStatus);
   const [modalOpen, setModalOpen] = useState(false);

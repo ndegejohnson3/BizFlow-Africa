@@ -3,9 +3,10 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, spacing, radius } from '../lib/theme';
-import { useCollection } from '../lib/useCollection';
+import { useSupabaseFollowUps } from '../lib/useSupabaseFollowUps';
+import { useSupabaseCustomers } from '../lib/useSupabaseCustomers';
 import { formatDate } from '../lib/format';
-import { FollowUp, Customer } from '../lib/types';
+import { FollowUp } from '../lib/types';
 import ScreenHeader from '../components/ScreenHeader';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
@@ -17,8 +18,8 @@ import EmptyState from '../components/EmptyState';
 
 export default function FollowUpsScreen({ navigation }: any) {
   const t = useTheme();
-  const followUps = useCollection<FollowUp>('followUps');
-  const customers = useCollection<Customer>('customers');
+  const followUps = useSupabaseFollowUps();
+const customers = useSupabaseCustomers();
   const [addOpen, setAddOpen] = useState(false);
   const [actionItem, setActionItem] = useState<FollowUp | null>(null);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);

@@ -48,7 +48,7 @@ export async function clearAll(): Promise<void> {
   try {
     const keys = await AsyncStorage.getAllKeys();
     const mine = keys.filter((k) => k.startsWith(PREFIX));
-    await AsyncStorage.removeMany(mine);
+    await AsyncStorage.multiRemove(mine);
   } catch (e) {
     // ignore
   }
