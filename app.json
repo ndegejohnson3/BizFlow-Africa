@@ -20,7 +20,7 @@
       "package": "com.primecare64.agonpreview"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.svg"
     },
     "runtimeVersion": {
       "policy": "appVersion"
