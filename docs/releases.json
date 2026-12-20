@@ -5,8 +5,10 @@
       "version": "1.0.0",
       "date": "2026-12-20",
       "status": "stable",
-      "download": null,
-      "notes": "Initial launch release. Android production download will be activated when the final release build is published."
+      "download": "https://expo.dev/artifacts/eas/Dj_Xxov2sTdf3iJSl0YvcRFYbUFu7B2kLLyUqSwr7As.apk",
+      "platform": "Android",
+      "build": 1,
+      "notes": "Initial Android release for BizFlow POS. Includes POS sales, inventory and FEFO batch tracking, ExpiryGuard, customers, staff roles, reports and expenses."
     }
   ]
 }
