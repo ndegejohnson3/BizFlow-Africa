@@ -1,0 +1,12 @@
+{
+  "latest": "1.0.0",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-20",
+      "status": "stable",
+      "download": null,
+      "notes": "Initial launch release. Android production download will be activated when the final release build is published."
+    }
+  ]
+}
