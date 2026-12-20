@@ -1,0 +1,9 @@
+{
+  "name": "BizFlow POS",
+  "short_name": "BizFlow",
+  "start_url": "https://launch.bizflowafrica.co.ke/",
+  "display": "standalone",
+  "background_color": "#06101d",
+  "theme_color": "#07111f",
+  "description": "BizFlow POS — business management built for Kenya."
+}
