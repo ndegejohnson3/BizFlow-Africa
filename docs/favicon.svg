@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BizFlow Africa">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0878e8"/><stop offset="1" stop-color="#0b2d68"/></linearGradient>
+ <linearGradient id="arrow" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#ff8a00"/><stop offset="1" stop-color="#ffb300"/></linearGradient>
+</defs>
+<rect width="64" height="64" rx="16" fill="url(#bg)"/>
+<path d="M16 22h28c2 0 4 2 4 4v17c0 3-2 5-5 5H21c-3 0-5-2-5-5V22Z" fill="#fff"/>
+<path d="M24 22c0-7 4-11 10-11s10 4 10 11" fill="none" stroke="#143a73" stroke-width="4" stroke-linecap="round"/>
+<path d="M26 34c3-5 7-7 12-6 2 1 4 3 5 5-3 6-7 9-11 10-3-2-5-5-6-9Z" fill="#16a43a"/>
+<path d="M9 48c10 1 18 0 26-4 7-3 13-9 20-18" fill="none" stroke="url(#arrow)" stroke-width="5" stroke-linecap="round"/>
+<path d="m49 25 9 1-5 8" fill="none" stroke="#ff9a00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M35 48h5v-8h-5zm7 0h5V35h-5zm7 0h5V30h-5z" fill="#fff" opacity=".95"/>
+</svg>
